@@ -92,6 +92,11 @@ const createBooking = async (req, res) => {
     throw new AppError('Valid startTime and endTime ISO timestamps are required.', 400);
   }
 
+  // Allow a 5-minute grace window for form submission / minor clock skew
+  if (start.getTime() < Date.now() - 5 * 60 * 1000) {
+    throw new AppError('Booking startTime cannot be in the past.', 400);
+  }
+
   const durationMs = end.getTime() - start.getTime();
   if (durationMs < MIN_DURATION_MINUTES * 60 * 1000) {
     throw new AppError(`Booking duration must be at least ${MIN_DURATION_MINUTES} minutes.`, 400);
@@ -102,10 +107,15 @@ const createBooking = async (req, res) => {
   }
 
   const created = await sequelize.transaction(async (transaction) => {
-    const slot = await ParkingSlot.findByPk(parsedSlotId, {
+    const slotQueryOptions = {
       include: [{ model: ParkingLocation, as: 'location' }],
       transaction,
-    });
+    };
+    if (sequelize.getDialect() !== 'sqlite') {
+      slotQueryOptions.lock = transaction.LOCK.UPDATE;
+    }
+
+    const slot = await ParkingSlot.findByPk(parsedSlotId, slotQueryOptions);
 
     if (!slot || !slot.isActive || !slot.location || !slot.location.isActive) {
       throw new AppError('Selected parking slot is unavailable.', 404);
@@ -157,15 +167,19 @@ const createBooking = async (req, res) => {
       { transaction }
     );
 
-    if (slot.status === 'available') {
+    // Only mark slot as currently reserved if the booking starts within the next 2 hours
+    const isNearTerm = start.getTime() <= Date.now() + 2 * 60 * 60 * 1000;
+    let didReserveSlot = false;
+    if (slot.status === 'available' && isNearTerm) {
       await slot.update({ status: 'reserved' }, { transaction });
+      didReserveSlot = true;
     }
 
     const hydrated = await Booking.findByPk(booking.id, {
       include: bookingIncludes,
       transaction,
     });
-    return { hydrated, updatedSlot: slot.status === 'reserved' ? slot : null };
+    return { hydrated, updatedSlot: didReserveSlot ? slot : null };
   });
 
   if (created.updatedSlot) {
@@ -273,15 +287,31 @@ const cancelBooking = async (req, res) => {
       }
     }
 
+    let updatedSlot = null;
     if (booking.slot && booking.slot.status === 'reserved') {
-      await booking.slot.update({ status: 'available' }, { transaction });
+      const twoHoursFromNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
+      const otherNearTermBooking = await Booking.findOne({
+        where: {
+          slotId: booking.slot.id,
+          id: { [Op.ne]: booking.id },
+          status: { [Op.in]: ['pending_payment', 'confirmed'] },
+          startTime: { [Op.lte]: twoHoursFromNow },
+          endTime: { [Op.gt]: new Date() },
+        },
+        transaction,
+      });
+
+      if (!otherNearTermBooking) {
+        await booking.slot.update({ status: 'available' }, { transaction });
+        updatedSlot = booking.slot;
+      }
     }
 
     const hydrated = await Booking.findByPk(booking.id, {
       include: bookingIncludes,
       transaction,
     });
-    return { hydrated, updatedSlot: booking.slot };
+    return { hydrated, updatedSlot };
   });
 
   if (updated.updatedSlot) {

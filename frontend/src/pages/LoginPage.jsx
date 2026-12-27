@@ -49,6 +49,34 @@ function LoginPage() {
         Enter your credentials to access your account.
       </p>
 
+      <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">
+          1-Click Demo Fill
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEmail('driver@parksmart.local');
+              setPassword('Driver@123');
+            }}
+            className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100/60"
+          >
+            Fill Demo Driver
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmail('admin@parksmart.local');
+              setPassword('Admin@123');
+            }}
+            className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100/60"
+          >
+            Fill Demo Admin
+          </button>
+        </div>
+      </div>
+
       {error && (
         <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
           {error}
