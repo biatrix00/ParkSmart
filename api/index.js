@@ -34,12 +34,16 @@ module.exports = async (req, res) => {
     await ensureBootstrapped();
   } catch (error) {
     console.error('[VERCEL] Database bootstrap error:', error.message);
-    return res.status(503).json({
-      error: {
-        message: 'Database initialization failed. Check DATABASE_URL and JWT_SECRET on Vercel.',
-        statusCode: 503,
-      },
-    });
+    res.statusCode = 503;
+    res.setHeader('Content-Type', 'application/json');
+    return res.end(
+      JSON.stringify({
+        error: {
+          message: 'Database initialization failed. Check DATABASE_URL and JWT_SECRET on Vercel.',
+          statusCode: 503,
+        },
+      })
+    );
   }
 
   return app(req, res);
