@@ -11,26 +11,30 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = 3000) => {
   }
 };
 
+const getAiServiceUrl = () =>
+  (process.env.AI_SERVICE_URL || env.aiServiceUrl).replace(/\/+$/, '');
+
 const getAiHealth = async (req, res) => {
+  const aiServiceUrl = getAiServiceUrl();
   try {
-    const response = await fetchWithTimeout(`${env.aiServiceUrl}/health`);
+    const response = await fetchWithTimeout(`${aiServiceUrl}/health`);
     if (!response.ok) {
       return res.status(503).json({
         connected: false,
-        url: env.aiServiceUrl,
+        url: aiServiceUrl,
         message: `AI service returned HTTP ${response.status}`,
       });
     }
     const data = await response.json();
     return res.status(200).json({
       connected: true,
-      url: env.aiServiceUrl,
+      url: aiServiceUrl,
       service: data,
     });
   } catch {
     return res.status(200).json({
       connected: false,
-      url: env.aiServiceUrl,
+      url: aiServiceUrl,
       message:
         'Python Flask AI service is not running locally. Start it from ai-service/ to enable live ML predictions.',
     });
@@ -58,8 +62,9 @@ const predictDemand = async (req, res) => {
       : undefined,
   };
 
+  const aiServiceUrl = getAiServiceUrl();
   try {
-    const response = await fetchWithTimeout(`${env.aiServiceUrl}/predict-demand`, {
+    const response = await fetchWithTimeout(`${aiServiceUrl}/predict-demand`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -80,7 +85,7 @@ const predictDemand = async (req, res) => {
   } catch {
     return res.status(503).json({
       error: {
-        message: `AI service unreachable at ${env.aiServiceUrl}. Start the Flask app in ai-service/ to run demand prediction.`,
+        message: `AI service unreachable at ${aiServiceUrl}. Start the Flask app in ai-service/ to run demand prediction.`,
         statusCode: 503,
       },
     });
