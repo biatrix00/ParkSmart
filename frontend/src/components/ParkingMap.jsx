@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { loadGoogleMaps } from '../services/googleMapsLoader';
@@ -54,7 +55,8 @@ const buildPopupHtml = (location) => {
       <div style="margin-top:11px; display:flex; gap:8px; align-items:center;">
         <a
           href="/locations/${location.id}"
-          style="flex:1; text-align:center; background:#1d4ed8; color:#ffffff; text-decoration:none; font-size:12px; font-weight:600; padding:6px 10px; border-radius:8px;"
+          data-spa-nav="true"
+          style="flex:1; text-align:center; background:#4338ca; color:#ffffff; text-decoration:none; font-size:12px; font-weight:600; padding:6px 10px; border-radius:8px;"
         >
           View &amp; Reserve
         </a>
@@ -130,11 +132,28 @@ function ParkingMap({
   singleLocationZoom = 15,
   autoFit = true,
 }) {
+  const navigate = useNavigate();
   const containerRef = useRef(null);
   const [provider, setProvider] = useState(
     GOOGLE_MAPS_API_KEY ? 'google_loading' : 'leaflet'
   );
   const [fallbackNote, setFallbackNote] = useState('');
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const handleClick = (event) => {
+      const link = event.target.closest('a[data-spa-nav="true"]');
+      if (!link) return;
+      const href = link.getAttribute('href');
+      if (href) {
+        event.preventDefault();
+        navigate(href);
+      }
+    };
+    el.addEventListener('click', handleClick);
+    return () => el.removeEventListener('click', handleClick);
+  }, [navigate]);
 
   // Shared refs
   const mapRef = useRef(null);

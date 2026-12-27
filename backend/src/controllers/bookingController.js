@@ -108,7 +108,6 @@ const createBooking = async (req, res) => {
 
   const created = await sequelize.transaction(async (transaction) => {
     const slotQueryOptions = {
-      include: [{ model: ParkingLocation, as: 'location' }],
       transaction,
     };
     if (sequelize.getDialect() !== 'sqlite') {
@@ -116,8 +115,11 @@ const createBooking = async (req, res) => {
     }
 
     const slot = await ParkingSlot.findByPk(parsedSlotId, slotQueryOptions);
+    const location = slot
+      ? await ParkingLocation.findByPk(slot.locationId, { transaction })
+      : null;
 
-    if (!slot || !slot.isActive || !slot.location || !slot.location.isActive) {
+    if (!slot || !slot.isActive || !location || !location.isActive) {
       throw new AppError('Selected parking slot is unavailable.', 404);
     }
 
@@ -148,7 +150,7 @@ const createBooking = async (req, res) => {
 
     const durationHours = Number((durationMs / (1000 * 60 * 60)).toFixed(2));
     const billableHours = Math.max(1, Math.ceil(durationMs / (1000 * 60 * 60)));
-    const totalAmount = Number((billableHours * Number(slot.location.hourlyRate)).toFixed(2));
+    const totalAmount = Number((billableHours * Number(location.hourlyRate)).toFixed(2));
 
     const booking = await Booking.create(
       {
